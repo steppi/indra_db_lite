@@ -8,6 +8,7 @@ import re
 from contextlib import closing
 import json
 import sqlite3
+from collections import defaultdict
 from typing import Collection, Dict, List, Iterator, Optional, Tuple, Union
 
 from indra_db_lite.locations import INDRA_DB_LITE_LOCATION
@@ -26,6 +27,8 @@ __all__ = [
     "get_taxon_id_for_uniprot",
     "get_text_ref_ids_for_agent_text",
     "get_text_ref_ids_for_pmids",
+    "get_text_ref_ids_and_groundings_for_agent_text",
+    "get_text_ref_ids_sources_and_agent_texts_for_grounding",
     "get_text_sample",
     "mesh_id_to_mesh_num",
     "mesh_num_to_mesh_id",
@@ -500,6 +503,48 @@ def get_text_ref_ids_for_agent_text(agent_text: str) -> List[int]:
     return [row[0] for row in res]
 
 
+def get_text_ref_ids_and_groundings_for_agent_text(agent_text: str) -> dict[str, str]:
+    query = """--
+    SELECT
+        grounding, trid
+    FROM
+        agent_texts_with_groundings
+    WHERE
+        agent_text = ?;
+    """
+    with closing(sqlite3.connect(INDRA_DB_LITE_LOCATION)) as conn:
+        with closing(conn.cursor()) as cur:
+            res = cur.execute(query, (agent_text, )).fetchall()
+    groundings, trids = zip(*res)
+    result = defaultdict(list)
+    for trid, grounding in zip(trids, groundings):
+        if not trid:
+            continue
+        result[grounding].append(int(trid))
+    return dict(result)
+
+
+def get_text_ref_ids_sources_and_agent_texts_for_grounding(grounding: str) -> dict[str, str]:
+    query = """--
+    SELECT
+        source_api, agent_text, trid
+    FROM
+        agent_texts_with_groundings
+    WHERE
+        grounding = ?;
+    """
+    with closing(sqlite3.connect(INDRA_DB_LITE_LOCATION)) as conn:
+        with closing(conn.cursor()) as cur:
+            res = cur.execute(query, (grounding, )).fetchall()
+    sources, agent_texts, trids = zip(*res)
+    result = defaultdict(list)
+    for source, trid, agent_text in zip(sources, trids, agent_texts):
+        if not trid:
+            continue
+        result[source].append((agent_text, int(trid)))
+    return dict(result)
+
+
 def get_entrez_pmids_for_hgnc(hgnc_id: Union[int, str]) -> List[int]:
     """Get pmids for articles annotated as mentioning input gene in Entrez.
 
@@ -694,6 +739,7 @@ def get_pmids_for_mesh_term(
     WHERE
         mesh_num = ? AND is_concept = ? AND major_topic = ?
     """
+    major_topic = str(major_topic)
     with closing(sqlite3.connect(INDRA_DB_LITE_LOCATION)) as conn:
         with closing(conn.cursor()) as cur:
             res = cur.execute(
