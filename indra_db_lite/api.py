@@ -375,7 +375,7 @@ def get_plaintexts_for_pmids(
             trid_to_pmid[text_ref_id]: content
             for text_ref_id, content in attr.items()
         }
-        text_content.__setattr__(content_attr, content_by_pmid)
+        setattr(text_content, content_attr, content_by_pmid)
     return text_content
 
 
