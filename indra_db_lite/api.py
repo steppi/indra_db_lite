@@ -326,7 +326,11 @@ def get_plaintexts_for_text_ref_ids(
     return content
 
 
-def get_plaintexts_for_pmids(pmids: Collection[int]) -> TextContent:
+def get_plaintexts_for_pmids(
+        pmids: Collection[int],
+        contains: Optional[Union[List[str], str]] = None,
+        text_types: Optional[Collection[str]] = None,
+) -> TextContent:
     """Returns processed plaintexts for articles with input pmids.
 
     The local database contains the best piece of content for each text_ref_id
@@ -362,7 +366,9 @@ def get_plaintexts_for_pmids(pmids: Collection[int]) -> TextContent:
     # Reverse the mapping to map text_ref_ids back to pmids
     trid_to_pmid = {v: k for k, v in pmid_to_trid.items()}
 
-    text_content = get_plaintexts_for_text_ref_ids(pmid_to_trid.values())
+    text_content = get_plaintexts_for_text_ref_ids(
+        pmid_to_trid.values(), contains=contains, text_types=text_types
+    )
     for content_attr in ["fulltexts", "abstracts", "titles"]:
         attr = getattr(text_content, content_attr)
         content_by_pmid = {
