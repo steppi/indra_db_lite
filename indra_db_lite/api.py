@@ -542,6 +542,8 @@ def get_text_ref_ids_sources_and_agent_texts_for_grounding(grounding: str) -> di
     with closing(sqlite3.connect(INDRA_DB_LITE_LOCATION)) as conn:
         with closing(conn.cursor()) as cur:
             res = cur.execute(query, (grounding, )).fetchall()
+    if not res:
+        return {}
     sources, agent_texts, trids = zip(*res)
     result = defaultdict(list)
     for source, trid, agent_text in zip(sources, trids, agent_texts):
